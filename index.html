@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Calcula el volumen de hormigón y estima los materiales para un radier rectangular.">
+<title>Cubicador de radier</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#172d26;background:#ecf0eb;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:#173b30;color:#fff;border-bottom:5px solid #c8e578}
+header div,main{max-width:69rem;margin:auto;padding-inline:clamp(1rem,4vw,2.5rem)}
+header div{padding-block:clamp(2rem,6vw,4rem)}
+h1{font-size:clamp(2.15rem,7vw,4rem);letter-spacing:-.055em;line-height:1.05;margin:0}
+h2{font-size:1.25rem;margin:0 0 1rem}
+p{line-height:1.55;margin:.65rem 0}
+header p{color:#dbe8df;margin-bottom:0}
+main{padding-block:1.5rem 3rem}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;align-items:start}
+.controls{display:grid;gap:1rem}
+.panel{background:#fff;border:1px solid #ccd8cf;border-radius:1rem;padding:clamp(1rem,3vw,1.5rem);min-width:0}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+label{display:grid;gap:.35rem;font-size:.9rem;font-weight:650}
+input{width:100%;min-height:3rem;font:inherit;font-size:1rem;padding:.65rem;border:1px solid #81978b;border-radius:.5rem;color:inherit;background:#fafcf9}
+:focus-visible{outline:3px solid #28794f;outline-offset:3px}
+[aria-invalid=true]{border-color:#a82a20}
+summary{cursor:pointer;font-weight:700;font-size:1.15rem}
+details[open] summary{margin-bottom:1rem}
+small,.note{color:#445c51;font-size:.875rem}
+a{color:#1a6643}
+button{font:inherit;font-weight:650;background:#eef3eb;color:#173b30;border:1px solid #81978b;border-radius:.5rem;min-height:44px;padding:.5rem .8rem;margin-top:.8rem;cursor:pointer}
+dl{margin:0}
+.volume{background:#dcefbf;border-radius:.75rem;padding:1rem}
+.volume dd{font-size:clamp(1.8rem,6vw,3.2rem);letter-spacing:-.05em;font-weight:750;overflow-wrap:anywhere}
+dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.row{display:flex;justify-content:space-between;gap:1rem;padding:.65rem 0;border-bottom:1px solid #dce5de}
+.row dd{text-align:right;font-weight:700}
+h3{margin:1.25rem 0 .35rem;font-size:1rem}
+ul{padding-left:1.2rem;margin:.6rem 0 0;font-size:.875rem;line-height:1.55;overflow-wrap:anywhere}
+li+li{margin-top:.35rem}
+#error{color:#9a251d}
+[hidden]{display:none!important}
+@media(max-width:46rem){form{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><div>
+<h1>Cubicador de radier</h1>
+<p>Calcula cuánto hormigón y qué cantidad de materiales necesitas para un radier rectangular.</p>
+</div></header>
+<main>
+<form id="calculator" novalidate>
+<div class="controls">
+<section class="panel" aria-labelledby="dimensions">
+<h2 id="dimensions">Medidas del radier</h2>
+<div class="fields">
+<label>Largo (m)<input id="length" inputmode="decimal" value="4" required></label>
+<label>Ancho (m)<input id="width" inputmode="decimal" value="3" required></label>
+<label>Espesor (cm)<input id="depth" inputmode="decimal" value="10" required></label>
+<label>Pérdida (%)<input id="loss" inputmode="decimal" value="5" required></label>
+</div>
+<p class="note">Puedes usar coma o punto decimal.</p>
+<button id="clear" type="button">Limpiar medidas y pérdida</button>
+</section>
+<details class="panel">
+<summary>Dosificación por m³</summary>
+<div class="fields">
+<label>Cemento (kg/m³)<input id="cement" inputmode="decimal" value="312,5" required></label>
+<label>Peso del saco (kg)<input id="bag" inputmode="decimal" value="25" required></label>
+<label>Arena (m³/m³)<input id="sand" inputmode="decimal" value="0,625" required></label>
+<label>Grava (m³/m³)<input id="gravel" inputmode="decimal" value="0,6875" required></label>
+<label>Agua (L/m³)<input id="water" inputmode="decimal" value="125" required></label>
+</div>
+<button id="restore" type="button">Restaurar dosificación</button>
+<p class="note">La fila «Radieres» de Cbb Cementos indica que un saco de 25 kg rinde 80 L de hormigón y usa 50 L de arena, 55 L de grava y 10 L de agua. Para obtener los valores por m³, se multiplica cada cantidad por 12,5 (1.000 ÷ 80) y se convierten los áridos de litros a m³.</p>
+<p class="note">Dosificación referencial. Para una obra con resistencia especificada, usa la dosificación del proyecto.</p>
+<p class="note"><a href="https://cbb.cl/wp-content/uploads/2023/02/Tabla-dosificadora_Cementos.pdf#page=2">Tabla de dosificación de Cbb Cementos (PDF)</a></p>
+</details>
+</div>
+<section class="panel" aria-labelledby="results">
+<h2 id="results">Resultado</h2>
+<p id="error" role="status" hidden></p>
+<p id="empty" class="note" role="status" hidden>Ingresa las medidas y el porcentaje de pérdida para calcular.</p>
+<div id="values">
+<div aria-live="polite" aria-atomic="true">
+<dl>
+<div class="volume"><dt>Hormigón con pérdida</dt><dd id="total"></dd></div>
+<div class="row"><dt>Hormigón sin pérdida</dt><dd id="net"></dd></div>
+</dl>
+<h3>Materiales con pérdida</h3>
+<dl>
+<div class="row"><dt>Cemento</dt><dd id="cement-result"></dd></div>
+<div class="row"><dt>Arena</dt><dd id="sand-result"></dd></div>
+<div class="row"><dt>Grava</dt><dd id="gravel-result"></dd></div>
+<div class="row"><dt>Agua</dt><dd id="water-result"></dd></div>
+</dl>
+</div>
+<h3>Fórmulas del cálculo</h3>
+<ul id="formulas"></ul>
+<p class="note">Los cálculos usan los valores antes del redondeo visual. Para comprar cemento, los sacos se redondean hacia arriba.</p>
+</div>
+<noscript>Activa JavaScript para calcular las cantidades.</noscript>
+</section>
+</form>
+</main>
+<script>
+const form = document.querySelector('#calculator');
+const inputs = [...form.querySelectorAll('input')];
+const dimensions = [...form.querySelectorAll('.controls section input')];
+const namesAllowingZero = new Set(['loss']);
+const display = new Intl.NumberFormat('es-CL', { maximumSignificantDigits: 8 });
+const format = value => display.format(value);
+const setText = (id, value) => { document.getElementById(id).textContent = value; };
+
+function update() {
+  const data = {};
+  const invalid = [];
+  const negative = [];
+  const empty = dimensions.every(input => !input.value.trim());
+  for (const input of inputs) {
+    const entry = input.value.trim();
+    const value = /^-?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)$/.test(entry)
+      ? Number(entry.replace(',', '.'))
+      : NaN;
+    const valid = Number.isFinite(value) && (value > 0 || (value === 0 && namesAllowingZero.has(input.id)));
+    const missingDimension = empty && dimensions.includes(input);
+    const label = input.labels[0].textContent.trim();
+    input.setAttribute('aria-invalid', String(!valid && !missingDimension));
+    if (value < 0) negative.push(label);
+    else if (!valid && !missingDimension) invalid.push(label);
+    data[input.id] = value;
+  }
+
+  const { length, width, depth, loss, cement, bag, sand, gravel, water } = data;
+  const net = length * width * (depth / 100);
+  const total = net * (1 + loss / 100);
+  const bags = total * (cement / bag);
+  const sandTotal = total * sand;
+  const gravelTotal = total * gravel;
+  const waterTotal = total * water;
+  const amounts = [net, total, bags, sandTotal, gravelTotal, waterTotal];
+  const error = negative.length ? 'Estos campos contienen números negativos: ' + negative.join(', ') + '.'
+    : invalid.length ? 'Revisa estos campos: ' + invalid.join(', ') + '.'
+    : !empty && amounts.some(value => !Number.isFinite(value) || value <= 0 || value > Number.MAX_SAFE_INTEGER)
+      ? 'Los valores ingresados están fuera del rango de cálculo.' : '';
+  setText('error', error);
+  document.getElementById('error').hidden = !error;
+  document.getElementById('empty').hidden = !empty || Boolean(error);
+  document.getElementById('values').hidden = empty || Boolean(error);
+  if (empty || error) return;
+
+  const nearest = Math.round(bags);
+  const wholeBags = Math.max(1, Math.abs(bags - nearest) <= Number.EPSILON * bags * 4
+    ? nearest : Math.ceil(bags));
+
+  setText('net', format(net) + ' m³');
+  setText('total', format(total) + ' m³');
+  setText('cement-result', format(bags) + ' sacos · comprar ' + format(wholeBags));
+  setText('sand-result', format(sandTotal) + ' m³');
+  setText('gravel-result', format(gravelTotal) + ' m³');
+  setText('water-result', format(waterTotal) + ' L');
+
+  const formulas = [
+    'Sin pérdida = ' + format(length) + ' m × ' + format(width) + ' m × (' + format(depth) + ' ÷ 100) m ≈ ' + format(net) + ' m³',
+    'Con pérdida = ' + format(net) + ' m³ × (1 + ' + format(loss) + ' ÷ 100) ≈ ' + format(total) + ' m³',
+    'Cemento = ' + format(total) + ' m³ × ' + format(cement) + ' kg/m³ ÷ ' + format(bag) + ' kg/saco ≈ ' + format(bags) + ' sacos',
+    'Arena = ' + format(total) + ' m³ × ' + format(sand) + ' m³/m³ ≈ ' + format(sandTotal) + ' m³',
+    'Grava = ' + format(total) + ' m³ × ' + format(gravel) + ' m³/m³ ≈ ' + format(gravelTotal) + ' m³',
+    'Agua = ' + format(total) + ' m³ × ' + format(water) + ' L/m³ ≈ ' + format(waterTotal) + ' L'
+  ];
+  document.getElementById('formulas').replaceChildren(...formulas.map(text => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  }));
+}
+
+form.addEventListener('input', update);
+form.addEventListener('submit', event => event.preventDefault());
+document.getElementById('clear').addEventListener('click', () => {
+  for (const input of dimensions) input.value = '';
+  update();
+  dimensions[0].focus();
+});
+document.getElementById('restore').addEventListener('click', () => {
+  for (const input of form.querySelectorAll('details input')) input.value = input.defaultValue;
+  update();
+});
+update();
+</script>
+</body>
+</html>
+
